@@ -1,6 +1,6 @@
 /* 코치K 식단 보내기
    사진과 기록은 이 휴대폰(IndexedDB)에만 저장합니다. 서버로 보내는 코드는 없습니다.
-   '보내기'는 휴대폰의 공유 창을 열고, 회원이 카카오톡 채팅방을 직접 고릅니다. */
+   하루 식단을 이미지 한 장으로 복사해 주고, 회원이 카카오톡 채팅방에 직접 붙여 넣습니다. */
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -61,9 +61,9 @@
     urls.forEach((u) => URL.revokeObjectURL(u)); urls = [];
     const list = $('meals'); list.textContent = '';
     if (bad) { $('btnDay').hidden = true; list.append(el('p', 'none', '저장된 기록을 불러오지 못했습니다. 비공개(시크릿) 창이라면 일반 창에서 열어 주세요.')); return; }
-    const now1 = recs.filter((r) => r.date === day), left = now1.filter((r) => !r.sent).length;
+    const now1 = recs.filter((r) => r.date === day), left = now1.filter((r) => r.sent !== 'copy').length;
     $('btnDay').hidden = !now1.length; $('btnDay').classList.toggle('done', !left);
-    $('btnDay').textContent = left ? '하루 식단 한 번에 보내기 (사진 ' + now1.length + '장)' : '공유함, 다시 보내기';
+    $('btnDay').textContent = left ? '하루 식단 한 번에 복사하기 (사진 ' + now1.length + '장)' : '복사함, 다시 복사하기';
     MEALS.forEach((m) => {
       const s = el('section', 'meal'), mine = recs.filter((r) => r.date === day && r.meal === m).sort((a, b) => a.at - b.at);
       s.append(el('h3', '', m));
@@ -71,7 +71,7 @@
       mine.forEach((r) => {
         const b = el('button', 'rec'), im = el('img'), t = el('span'), u = URL.createObjectURL(r.photo); urls.push(u);
         b.type = 'button'; im.src = u; im.alt = m + ' 사진';
-        t.append(el('span', 'memo', r.memo || '한마디 없음'), el('span', 'st' + (r.sent ? ' ok' : ''), r.sent ? '공유함' : '아직 공유하지 않음'));
+        t.append(el('span', 'memo', r.memo || '한마디 없음'), el('span', 'st' + (r.sent ? ' ok' : ''), r.sent === 'copy' ? '복사함' : r.sent ? '공유함' : '아직 복사하지 않음'));
         b.append(im, t); b.onclick = () => { if (!picking) open(r); }; s.append(b);
       });
       list.append(s);
@@ -108,7 +108,7 @@
     return out;
   }
   const order = (a, b) => MEALS.indexOf(a.meal) - MEALS.indexOf(b.meal) || a.at - b.at;
-  // 하루 식단을 이미지 한 장으로 그림. 카톡은 사진과 글을 함께 못 받을 수 있어 이름·날짜·한마디도 함께 넣음
+  // 하루 식단을 이미지 한 장으로 그림. 이름·날짜·한마디도 함께 넣음
   async function card(date, recs) {
     const W = 1080, P = 48, PW = 500, GAP = 36, TW = W - P * 2 - PW - GAP, c = document.createElement('canvas'), g = c.getContext('2d');
     const font = (s, w) => { g.font = w + ' ' + s + "px -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif"; };
@@ -135,7 +135,8 @@
       g.fillStyle = '#F7F2E6'; font(34, 400); r.memo.forEach((t, n) => g.fillText(t, x, y + 66 + n * 48));
       y += r.h + P;
     });
-    return new File([await jpeg(c)], '식단_' + date + '.jpg', { type: 'image/jpeg' });
+    // 휴대폰 복사는 PNG 이미지만 받아 줌
+    return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('png'))), 'image/png'));
   }
 
   /* ── 사진 저장 창 ── */
@@ -167,8 +168,8 @@
   $('editor').addEventListener('cancel', (ev) => { ev.preventDefault(); askClose(); });
   const lock = (on) => { busy = on; ['edSave', 'edClose', 'edDel'].forEach((i) => { $(i).disabled = on; }); $('editor').querySelector('.dbody').inert = on; };
   const put = (r) => run('readwrite', (s) => s.put(r));
-  // 공유 창이 열린 사이 다른 창에서 고치거나 지운 기록은 건드리지 않고 '공유함' 표시만 바꿈
-  const markSent = (r) => run('readwrite', (s) => { const g = s.get(r.id); g.onsuccess = () => { const n = g.result; if (n && n.date === r.date && n.meal === r.meal && n.memo === r.memo) { n.sent = true; s.put(n); } }; return g; });
+  // 그사이 다른 창에서 고치거나 지운 기록은 건드리지 않고 '복사함' 표시만 바꿈
+  const markSent = (r) => run('readwrite', (s) => { const g = s.get(r.id); g.onsuccess = () => { const n = g.result; if (n && n.date === r.date && n.meal === r.meal && n.memo === r.memo) { n.sent = 'copy'; s.put(n); } }; return g; });
   const FAIL = '저장하지 못했습니다. 휴대폰 저장 공간을 확인해 주세요';
 
   $('edSave').onclick = async () => {
@@ -178,43 +179,44 @@
     lock(false); paint();
   };
 
-  /* ── 하루 식단 보내기 창 ── */
-  let D = null, sending = false, dayUrl = '';
+  /* ── 하루 식단 복사 창 ── */
+  let D = null, copying = false, dayUrl = '';
   $('btnDay').onclick = async () => {
     if (picking || D) return;
-    const d = D = { date: day, recs: [], file: null, blocked: 0 };
+    const d = D = { date: day, recs: [], file: null };
     $('dsTitle').textContent = label(d.date) + ' 식단'; $('dsImg').hidden = true; $('dsWait').hidden = false;
-    $('dsWait').textContent = '사진을 한 장으로 모으고 있습니다'; $('dsSend').disabled = true; $('daySend').showModal();
+    $('dsWait').textContent = '사진을 한 장으로 모으고 있습니다'; $('dsCopy').disabled = $('dsSave').disabled = true; $('dsCopy').textContent = '이미지 복사하기'; $('dsHint').textContent = HOW; $('daySend').showModal();
     try {
       d.recs = (await between(d.date, d.date)).sort(order);
       if (D !== d) return;
-      if (!d.recs.length) { $('daySend').close(); toast('보낼 사진이 없습니다'); paint(); return; }
+      if (!d.recs.length) { $('daySend').close(); toast('복사할 사진이 없습니다'); paint(); return; }
       const f = await card(d.date, d.recs);
       if (D !== d) return;
-      d.file = f; $('dsImg').src = dayUrl = URL.createObjectURL(f); $('dsImg').hidden = false; $('dsWait').hidden = true; $('dsSend').disabled = false;
+      d.file = f; $('dsImg').src = dayUrl = URL.createObjectURL(f); $('dsImg').hidden = false; $('dsWait').hidden = true; $('dsCopy').disabled = $('dsSave').disabled = false;
     } catch (e) { if (D === d) $('dsWait').textContent = '이미지를 만들지 못했습니다. 창을 닫고 다시 시도해 주세요.'; }
   };
-  $('dsClose').onclick = () => { if (!sending) $('daySend').close(); };
-  $('daySend').addEventListener('cancel', (ev) => { if (sending) ev.preventDefault(); });
+  $('dsClose').onclick = () => { if (!copying) $('daySend').close(); };
+  $('daySend').addEventListener('cancel', (ev) => { if (copying) ev.preventDefault(); });
   $('daySend').addEventListener('close', () => { D = null; $('dsImg').removeAttribute('src'); if (dayUrl) URL.revokeObjectURL(dayUrl); dayUrl = ''; });
-  // 이미지는 미리 만들어져 있음: 아이폰은 누른 직후가 아니면 공유 창을 막음
-  $('dsSend').onclick = async () => {
-    const d = D; if (!d || !d.file || sending) return;
-    sending = true; $('dsSend').disabled = $('dsClose').disabled = true;
-    let how = '', marked = true;
-    try {
-      if (navigator.canShare && navigator.canShare({ files: [d.file] })) { await navigator.share({ files: [d.file] }); how = 'sent'; } else { download(d.file); how = 'file'; }
-    } catch (e) {
-      how = e && e.name === 'AbortError' ? 'cancel' : 'again';
-      if (how === 'again' && ++d.blocked > 1) { download(d.file); how = 'file'; } // 두 번 막히면 이미지 파일로
-    }
-    if (how === 'sent') marked = await Promise.all(d.recs.map(markSent)).then(() => true, () => false);
-    sending = false; $('dsSend').disabled = $('dsClose').disabled = false;
-    toast(!marked ? '공유했지만 공유함 표시는 저장하지 못했습니다' : { sent: '카톡방에 사진이 올라갔는지 확인해 주세요', file: '이미지 내려받기를 요청했으니 카톡에 첨부해 주세요', cancel: '카톡으로 보내지 않았습니다', again: '보내기를 한 번 더 눌러 주세요' }[how]);
-    if (how === 'sent' && $('daySend').open) $('daySend').close();
+  const HOW = '복사한 뒤 코치K 채팅방의 글 쓰는 칸을 길게 눌러 붙여 넣어 주세요.';
+  // 이미지는 미리 만들어져 있음: 아이폰은 누른 직후가 아니면 복사를 막음
+  $('dsCopy').onclick = async () => {
+    const d = D; if (!d || !d.file || copying) return;
+    copying = true; $('dsCopy').disabled = $('dsClose').disabled = true;
+    let ok = false;
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': d.file })]); ok = true; } catch (e) { /* 아래에서 안내 */ }
+    const marked = ok ? await Promise.all(d.recs.map(markSent)).then(() => true, () => false) : true;
+    copying = false; $('dsCopy').disabled = $('dsClose').disabled = false;
+    if (ok) { $('dsCopy').textContent = '복사했습니다. 다시 복사하기'; $('dsHint').textContent = '이제 카카오톡에서 코치K 채팅방을 열고, 글 쓰는 칸을 길게 눌러 붙여 넣어 주세요.'; hush(); } else { $('dsCopy').textContent = '이미지 복사하기'; $('dsHint').textContent = HOW; toast('복사하지 못했습니다. 한 번 더 누르거나 이미지로 저장해 주세요'); }
+    if (!marked) toast('복사했지만 복사함 표시는 저장하지 못했습니다');
     paint();
   };
-  function download(f) { const a = el('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+  $('dsSave').onclick = () => {
+    const d = D; if (!d || !d.file) return;
+    if (ios) { toast('위 이미지를 길게 눌러 ‘사진에 저장’을 고른 뒤 카톡에 첨부해 주세요'); return; } // 아이폰은 내려받으면 사진 앱이 아닌 파일 앱에 들어감
+    const a = el('a'), u = URL.createObjectURL(d.file); a.href = u; a.download = '식단_' + d.date + '.png'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+    toast('이미지 저장을 요청했습니다. 카톡에서 사진으로 첨부해 주세요');
+  };
 
   $('edDel').onclick = async () => {
     if (busy || !confirm('이 기록을 지울까요? 지운 사진은 되살릴 수 없습니다.')) return;

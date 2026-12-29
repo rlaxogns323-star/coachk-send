@@ -1,6 +1,6 @@
 {
   "id": "./", "name": "코치K 식단 보내기", "short_name": "식단 보내기",
-  "description": "식단 사진을 저장하고 코치님께 카톡으로 보내는 앱입니다.",
+  "description": "식단 사진을 저장하고 하루치를 한 장으로 복사하는 앱입니다.",
   "lang": "ko", "start_url": "./index.html", "scope": "./", "display": "standalone",
   "background_color": "#0E0D0B", "theme_color": "#0E0D0B",
   "icons": [

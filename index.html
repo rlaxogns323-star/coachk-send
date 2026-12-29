@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>코치K 식단 보내기</title>
-<meta name="description" content="식단 사진을 저장하고 코치님께 카톡으로 보내는 앱입니다.">
+<meta name="description" content="식단 사진을 저장하고 하루치를 한 장으로 복사하는 앱입니다.">
 <meta name="theme-color" content="#0E0D0B">
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -57,16 +57,17 @@
   </div>
   <div class="dfoot">
     <button type="button" class="btn gold" id="edSave">저장하기</button>
-    <p class="hint">하루 식단을 다 저장하신 뒤 첫 화면에서 한 번에 보내 주세요.</p>
+    <p class="hint">하루 식단을 다 저장하신 뒤 첫 화면에서 한 번에 복사해 주세요.</p>
   </div>
 </dialog>
 
 <dialog id="daySend" aria-labelledby="dsTitle">
   <div class="dhead"><h2 id="dsTitle">하루 식단</h2><button type="button" class="ghost" id="dsClose">닫기</button></div>
-  <div class="dbody"><p class="mut" id="dsWait" role="status"></p><img id="dsImg" alt="코치님께 보낼 하루 식단 이미지" hidden></div>
+  <div class="dbody"><p class="mut" id="dsWait" role="status"></p><img id="dsImg" alt="하루 식단 이미지" hidden></div>
   <div class="dfoot">
-    <button type="button" class="btn gold" id="dsSend">카톡으로 보내기</button>
-    <p class="hint">다음 화면에서 카카오톡을 누르고 <b>코치K 채팅방</b>을 골라 주세요.</p>
+    <button type="button" class="btn gold" id="dsCopy">이미지 복사하기</button>
+    <p class="hint" id="dsHint" aria-live="polite"></p>
+    <button type="button" class="ghost" id="dsSave">붙여넣기가 안 되면 이미지로 저장</button>
   </div>
 </dialog>
 
@@ -75,8 +76,8 @@
     <div class="dhead"><h2 id="suTitle">이름을 알려 주세요</h2></div>
     <div class="dbody">
       <label class="field">이름<input type="text" id="suName" maxlength="20" autocomplete="name" required placeholder="코치님이 알아볼 이름"></label>
-      <p class="mut">이름은 보내는 사진 위에 함께 표시됩니다.</p>
-      <p class="mut">사진과 기록은 이 휴대폰에만 저장됩니다. 보내기를 누르고 직접 고른 상대에게만 전달됩니다.</p>
+      <p class="mut">이름은 복사하는 이미지 위에 함께 표시됩니다.</p>
+      <p class="mut">사진과 기록은 이 휴대폰에만 저장됩니다. 직접 붙여 넣은 채팅방에만 전달됩니다.</p>
       <p class="mut">앱을 지우거나 휴대폰을 바꾸시면 앱에 저장된 기록은 되살릴 수 없습니다.</p>
     </div>
     <div class="dfoot"><button type="submit" class="btn gold">저장</button></div>
