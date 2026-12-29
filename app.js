@@ -60,7 +60,10 @@
     $('dayTitle').textContent = (day === now ? '오늘, ' : '') + label(day);
     urls.forEach((u) => URL.revokeObjectURL(u)); urls = [];
     const list = $('meals'); list.textContent = '';
-    if (bad) { list.append(el('p', 'none', '저장된 기록을 불러오지 못했습니다. 비공개(시크릿) 창이라면 일반 창에서 열어 주세요.')); return; }
+    if (bad) { $('btnDay').hidden = true; list.append(el('p', 'none', '저장된 기록을 불러오지 못했습니다. 비공개(시크릿) 창이라면 일반 창에서 열어 주세요.')); return; }
+    const now1 = recs.filter((r) => r.date === day), left = now1.filter((r) => !r.sent).length;
+    $('btnDay').hidden = !now1.length; $('btnDay').classList.toggle('done', !left);
+    $('btnDay').textContent = left ? '하루 식단 한 번에 보내기 (사진 ' + now1.length + '장)' : '공유함, 다시 보내기';
     MEALS.forEach((m) => {
       const s = el('section', 'meal'), mine = recs.filter((r) => r.date === day && r.meal === m).sort((a, b) => a.at - b.at);
       s.append(el('h3', '', m));
@@ -104,66 +107,68 @@
     });
     return out;
   }
-  // 카톡은 사진과 글을 함께 못 받을 수 있어서 이름·날짜·한마디를 사진에 함께 그림
-  async function card(r) {
-    const i = await image(r.photo), c = document.createElement('canvas'), g = c.getContext('2d'), W = 1080, P = 48;
+  const order = (a, b) => MEALS.indexOf(a.meal) - MEALS.indexOf(b.meal) || a.at - b.at;
+  // 하루 식단을 이미지 한 장으로 그림. 카톡은 사진과 글을 함께 못 받을 수 있어 이름·날짜·한마디도 함께 넣음
+  async function card(date, recs) {
+    const W = 1080, P = 48, PW = 500, GAP = 36, TW = W - P * 2 - PW - GAP, c = document.createElement('canvas'), g = c.getContext('2d');
     const font = (s, w) => { g.font = w + ' ' + s + "px -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif"; };
-    const k = Math.min(W / i.naturalWidth, 1350 / i.naturalHeight), w = i.naturalWidth * k, h = Math.round(i.naturalHeight * k);
-    font(38, 400); const memo = r.memo ? lines(g, r.memo, W - P * 2) : [];
-    font(52, 700); const title = lines(g, name + '님 ' + r.meal, W - P * 2);
-    const top = 158 + title.length * 66;
-    c.width = W; c.height = top + h + (memo.length ? 60 + memo.length * 56 : 0);
-    g.fillStyle = '#0E0D0B'; g.fillRect(0, 0, W, c.height); g.textBaseline = 'top';
-    g.fillStyle = '#E3B341'; font(30, 700); g.fillText('COACH K 식단', P, 36);
-    g.fillStyle = '#F7F2E6'; font(52, 700); title.forEach((t, n) => g.fillText(t, P, 82 + n * 66));
-    g.fillStyle = '#B8AE99'; font(32, 400); g.fillText(label(r.date), P, 88 + title.length * 66);
-    g.drawImage(i, (W - w) / 2, top, w, h);
-    g.fillStyle = '#F7F2E6'; font(38, 400); memo.forEach((t, n) => g.fillText(t, P, top + h + 32 + n * 56));
-    return new File([await jpeg(c)], '식단_' + r.date + '_' + r.meal + '.jpg', { type: 'image/jpeg' });
+    const rows = [];
+    for (const r of recs) { // 메모리를 아끼려고 사진을 하나씩 작게 줄여 둠
+      const i = await image(r.photo), k = Math.min(PW / i.naturalWidth, 660 / i.naturalHeight), t = document.createElement('canvas');
+      t.width = Math.max(1, Math.round(i.naturalWidth * k)); t.height = Math.max(1, Math.round(i.naturalHeight * k));
+      const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(i, 0, 0, t.width, t.height);
+      font(34, 400); const memo = r.memo ? lines(g, r.memo, TW) : [];
+      rows.push({ meal: r.meal, pic: t, memo, h: Math.max(t.height, 66 + memo.length * 48) });
+    }
+    font(52, 700); const title = lines(g, name + '님의 하루 식단', W - P * 2), top = 170 + title.length * 66;
+    const H = top + rows.reduce((n, r) => n + r.h + P, 0), z = Math.min(1, 14000 / H); // 아이폰이 그릴 수 있는 크기 안으로
+    c.width = Math.round(W * z); c.height = Math.round(H * z); g.scale(z, z);
+    g.fillStyle = '#0E0D0B'; g.fillRect(0, 0, W, H); g.textBaseline = 'top';
+    g.fillStyle = '#E3B341'; font(30, 700); g.fillText('COACH K 식단', P, 40);
+    g.fillStyle = '#F7F2E6'; font(52, 700); title.forEach((t, n) => g.fillText(t, P, 86 + n * 66));
+    g.fillStyle = '#B8AE99'; font(32, 400); g.fillText(label(date) + ', 사진 ' + recs.length + '장', P, 92 + title.length * 66);
+    let y = top;
+    rows.forEach((r) => {
+      g.drawImage(r.pic, P + (PW - r.pic.width) / 2, y); r.pic.width = 0; // 다 그린 사진은 메모리에서 비움
+      const x = P + PW + GAP;
+      g.fillStyle = '#E3B341'; font(42, 700); g.fillText(r.meal, x, y + 4);
+      g.fillStyle = '#F7F2E6'; font(34, 400); r.memo.forEach((t, n) => g.fillText(t, x, y + 66 + n * 48));
+      y += r.h + P;
+    });
+    return new File([await jpeg(c)], '식단_' + date + '.jpg', { type: 'image/jpeg' });
   }
 
-  /* ── 저장·보내기 창 ── */
+  /* ── 사진 저장 창 ── */
   let E = null, photoUrl = '', busy = false;
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const guess = () => { const h = new Date().getHours(); return h >= 4 && h < 11 ? '아침' : h >= 11 && h < 15 ? '점심' : h >= 17 && h < 22 ? '저녁' : '간식'; };
   const current = () => Object.assign({}, E.rec, { memo: E.rec.memo.trim() });
-  const sign = (r) => [r.date, r.meal, r.memo, name].join('\u0001');
+  const sign = (r) => [r.date, r.meal, r.memo].join('\u0001');
   const changed = () => E.isNew || sign(current()) !== E.first;
 
   function open(rec, isNew) {
-    E = { rec: Object.assign({}, rec), isNew: !!isNew, first: sign(rec), file: null, key: '', making: null, blocked: 0 };
+    E = { rec: Object.assign({}, rec), isNew: !!isNew, first: sign(rec) };
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     $('edPhoto').src = photoUrl = URL.createObjectURL(rec.photo);
     $('edTitle').textContent = isNew ? '식단 저장' : '저장한 식단';
     $('edDate').max = today(); $('edDate').value = rec.date; $('edMemo').value = rec.memo; $('edDel').hidden = !!isNew;
-    chips(); $('editor').showModal(); $('editor').querySelector('.dbody').scrollTop = 0; prepare();
+    chips(); $('editor').showModal(); $('editor').querySelector('.dbody').scrollTop = 0;
   }
   function chips() {
     const box = $('edMeals'); box.textContent = '';
-    MEALS.forEach((m) => { const b = el('button', '', m); b.type = 'button'; b.setAttribute('aria-pressed', E.rec.meal === m); b.onclick = () => { E.rec.meal = m; [...box.children].forEach((x) => x.setAttribute('aria-pressed', x === b)); prepare(); }; box.append(b); });
+    MEALS.forEach((m) => { const b = el('button', '', m); b.type = 'button'; b.setAttribute('aria-pressed', E.rec.meal === m); b.onclick = () => { E.rec.meal = m; [...box.children].forEach((x) => x.setAttribute('aria-pressed', x === b)); }; box.append(b); });
   }
-  // 보낼 이미지를 미리 만들어 둠: 아이폰은 누른 직후가 아니면 공유 창을 막음
-  function prepare() {
-    const e = E, r = current(), key = sign(r);
-    if (e.key === key && (e.file || e.making)) return e.making || Promise.resolve(e.file);
-    e.key = key; e.file = null;
-    const p = card(r).then((f) => { if (e.key === key) { e.file = f; e.making = null; } return f; });
-    p.catch(() => { if (e.key === key) { e.key = ''; e.making = null; } });
-    return (e.making = p);
-  }
-  let memoT;
-  $('edMemo').oninput = (ev) => { E.rec.memo = ev.target.value; clearTimeout(memoT); memoT = setTimeout(() => { if (E) prepare(); }, 250); };
-  $('edDate').onchange = (ev) => { const v = ev.target.value; if (!v || v > today()) { ev.target.value = E.rec.date; toast('오늘까지의 날짜를 골라 주세요'); return; } E.rec.date = v; prepare(); };
+  $('edMemo').oninput = (ev) => { E.rec.memo = ev.target.value; };
+  $('edDate').onchange = (ev) => { const v = ev.target.value; if (!v || v > today()) { ev.target.value = E.rec.date; toast('오늘까지의 날짜를 골라 주세요'); return; } E.rec.date = v; };
 
-  function shut() { clearTimeout(memoT); $('editor').close(); E = null; }
+  function shut() { $('editor').close(); E = null; }
   function askClose() { if (busy) return; if (!changed() || confirm('저장하지 않고 닫을까요?')) shut(); }
   $('edClose').onclick = askClose;
   $('editor').addEventListener('cancel', (ev) => { ev.preventDefault(); askClose(); });
-  const lock = (on) => { busy = on; ['edSend', 'edSave', 'edClose', 'edDel'].forEach((i) => { $(i).disabled = on; }); $('editor').querySelector('.dbody').inert = on; };
+  const lock = (on) => { busy = on; ['edSave', 'edClose', 'edDel'].forEach((i) => { $(i).disabled = on; }); $('editor').querySelector('.dbody').inert = on; };
   const put = (r) => run('readwrite', (s) => s.put(r));
   // 공유 창이 열린 사이 다른 창에서 고치거나 지운 기록은 건드리지 않고 '공유함' 표시만 바꿈
   const markSent = (r) => run('readwrite', (s) => { const g = s.get(r.id); g.onsuccess = () => { const n = g.result; if (n && n.date === r.date && n.meal === r.meal && n.memo === r.memo) { n.sent = true; s.put(n); } }; return g; });
-  $('edSend').addEventListener('pointerdown', () => { if (E && !busy) { clearTimeout(memoT); prepare(); } }); // 손가락이 닿는 순간 이미지부터 준비
   const FAIL = '저장하지 못했습니다. 휴대폰 저장 공간을 확인해 주세요';
 
   $('edSave').onclick = async () => {
@@ -173,26 +178,40 @@
     lock(false); paint();
   };
 
-  $('edSend').onclick = async () => {
-    if (busy) return; clearTimeout(memoT); lock(true);
-    const r = current(); if (changed()) r.sent = false;
-    // 저장을 먼저 시작하되 기다리지 않고 바로 공유 창을 염
-    const saving = put(r).then(() => true, () => false);
-    let how = '';
+  /* ── 하루 식단 보내기 창 ── */
+  let D = null, sending = false, dayUrl = '';
+  $('btnDay').onclick = async () => {
+    if (picking || D) return;
+    const d = D = { date: day, recs: [], file: null, blocked: 0 };
+    $('dsTitle').textContent = label(d.date) + ' 식단'; $('dsImg').hidden = true; $('dsWait').hidden = false;
+    $('dsWait').textContent = '사진을 한 장으로 모으고 있습니다'; $('dsSend').disabled = true; $('daySend').showModal();
     try {
-      prepare(); const f = E.file || await E.making;
-      if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); how = 'sent'; } else { download(f); how = 'file'; }
-    } catch (e) { 
-      how = e && e.name === 'AbortError' ? 'cancel' : e && e.name === 'NotAllowedError' ? 'again' : 'fail';
-      if (how !== 'cancel' && ++E.blocked > 1 && E.file) { download(E.file); how = 'file'; } // 두 번 막히면 이미지 파일로
+      d.recs = (await between(d.date, d.date)).sort(order);
+      if (D !== d) return;
+      if (!d.recs.length) { $('daySend').close(); toast('보낼 사진이 없습니다'); paint(); return; }
+      const f = await card(d.date, d.recs);
+      if (D !== d) return;
+      d.file = f; $('dsImg').src = dayUrl = URL.createObjectURL(f); $('dsImg').hidden = false; $('dsWait').hidden = true; $('dsSend').disabled = false;
+    } catch (e) { if (D === d) $('dsWait').textContent = '이미지를 만들지 못했습니다. 창을 닫고 다시 시도해 주세요.'; }
+  };
+  $('dsClose').onclick = () => { if (!sending) $('daySend').close(); };
+  $('daySend').addEventListener('cancel', (ev) => { if (sending) ev.preventDefault(); });
+  $('daySend').addEventListener('close', () => { D = null; $('dsImg').removeAttribute('src'); if (dayUrl) URL.revokeObjectURL(dayUrl); dayUrl = ''; });
+  // 이미지는 미리 만들어져 있음: 아이폰은 누른 직후가 아니면 공유 창을 막음
+  $('dsSend').onclick = async () => {
+    const d = D; if (!d || !d.file || sending) return;
+    sending = true; $('dsSend').disabled = $('dsClose').disabled = true;
+    let how = '', marked = true;
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [d.file] })) { await navigator.share({ files: [d.file] }); how = 'sent'; } else { download(d.file); how = 'file'; }
+    } catch (e) {
+      how = e && e.name === 'AbortError' ? 'cancel' : 'again';
+      if (how === 'again' && ++d.blocked > 1) { download(d.file); how = 'file'; } // 두 번 막히면 이미지 파일로
     }
-    const saved = await saving; let marked = true;
-    if (saved && how === 'sent') { r.sent = true; marked = await markSent(r).then(() => true, () => false); }
-    lock(false);
-    if (saved) { E.rec = r; E.isNew = false; E.first = sign(r); $('edTitle').textContent = '저장한 식단'; $('edDel').hidden = false; day = r.date; keep(); }
-    const msg = { sent: '저장했습니다. 카톡방에 사진이 올라갔는지 확인해 주세요', file: '저장했습니다. 이미지 내려받기를 요청했으니 카톡에 첨부해 주세요', cancel: '저장했습니다. 카톡으로는 보내지 않았습니다', again: '저장했습니다. 보내기를 한 번 더 눌러 주세요', fail: '저장했습니다. 보내기는 되지 않았으니 다시 눌러 주세요' };
-    toast(!marked ? '공유했지만 공유함 표시는 저장하지 못했습니다' : saved ? msg[how] : how === 'sent' ? '공유했지만 앱에는 저장하지 못했습니다. 저장 공간을 확인해 주세요' : FAIL);
-    if (saved && how === 'sent') shut();
+    if (how === 'sent') marked = await Promise.all(d.recs.map(markSent)).then(() => true, () => false);
+    sending = false; $('dsSend').disabled = $('dsClose').disabled = false;
+    toast(!marked ? '공유했지만 공유함 표시는 저장하지 못했습니다' : { sent: '카톡방에 사진이 올라갔는지 확인해 주세요', file: '이미지 내려받기를 요청했으니 카톡에 첨부해 주세요', cancel: '카톡으로 보내지 않았습니다', again: '보내기를 한 번 더 눌러 주세요' }[how]);
+    if (how === 'sent' && $('daySend').open) $('daySend').close();
     paint();
   };
   function download(f) { const a = el('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }

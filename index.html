@@ -37,6 +37,7 @@
     <button type="button" class="arrow" id="next" aria-label="다음 주">›</button>
   </nav>
   <h2 id="dayTitle"></h2>
+  <button type="button" class="btn send" id="btnDay" hidden></button>
   <div id="meals"></div>
 </main>
 
@@ -55,8 +56,16 @@
     <button type="button" class="danger" id="edDel">이 기록 지우기</button>
   </div>
   <div class="dfoot">
-    <button type="button" class="btn gold" id="edSend">저장하고 카톡으로 보내기</button>
-    <button type="button" class="btn line" id="edSave">저장만 하기</button>
+    <button type="button" class="btn gold" id="edSave">저장하기</button>
+    <p class="hint">하루 식단을 다 저장하신 뒤 첫 화면에서 한 번에 보내 주세요.</p>
+  </div>
+</dialog>
+
+<dialog id="daySend" aria-labelledby="dsTitle">
+  <div class="dhead"><h2 id="dsTitle">하루 식단</h2><button type="button" class="ghost" id="dsClose">닫기</button></div>
+  <div class="dbody"><p class="mut" id="dsWait" role="status"></p><img id="dsImg" alt="코치님께 보낼 하루 식단 이미지" hidden></div>
+  <div class="dfoot">
+    <button type="button" class="btn gold" id="dsSend">카톡으로 보내기</button>
     <p class="hint">다음 화면에서 카카오톡을 누르고 <b>코치K 채팅방</b>을 골라 주세요.</p>
   </div>
 </dialog>
