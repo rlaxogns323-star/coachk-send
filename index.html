@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>코치K 식단 보내기</title>
+<meta name="description" content="식단 사진을 저장하고 코치님께 카톡으로 보내는 앱입니다.">
+<meta name="theme-color" content="#0E0D0B">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="식단 보내기">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/favicon-32.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="stylesheet" href="./app.css">
+</head>
+<body>
+<header class="top">
+  <div><b class="brand">COACH K</b><h1 id="hello">식단 보내기</h1></div>
+  <button type="button" class="ghost" id="btnSet">설정</button>
+</header>
+
+<aside id="kakao" class="notice" hidden>
+  <p><b>카톡 안에서 열려 있습니다.</b> 사진이 잘 저장되도록 사파리나 크롬에서 열어 주세요.</p>
+  <button type="button" class="line" id="btnOut">다른 브라우저로 열기</button>
+</aside>
+<aside id="install" class="notice" hidden>
+  <p><b>홈 화면에 추가해 주세요.</b> <span id="installHow"></span></p>
+  <button type="button" class="line" id="btnInstall">알겠습니다</button>
+</aside>
+
+<main>
+  <nav class="week" aria-label="날짜 선택">
+    <button type="button" class="arrow" id="prev" aria-label="지난주">‹</button>
+    <div id="days"></div>
+    <button type="button" class="arrow" id="next" aria-label="다음 주">›</button>
+  </nav>
+  <h2 id="dayTitle"></h2>
+  <div id="meals"></div>
+</main>
+
+<footer class="bar">
+  <label class="btn gold">사진 찍기<input type="file" id="cam" accept="image/*" capture="environment"></label>
+  <label class="btn line">앨범에서 선택<input type="file" id="album" accept="image/*"></label>
+</footer>
+
+<dialog id="editor" aria-labelledby="edTitle">
+  <div class="dhead"><h2 id="edTitle">식단 저장</h2><button type="button" class="ghost" id="edClose">닫기</button></div>
+  <div class="dbody">
+    <img id="edPhoto" alt="선택한 식단 사진">
+    <fieldset><legend>언제 드셨나요?</legend><div class="chips" id="edMeals"></div></fieldset>
+    <label class="field">날짜<input type="date" id="edDate" required></label>
+    <label class="field">코치님께 한마디 (선택)<textarea id="edMemo" rows="3" maxlength="200" placeholder="예) 현미밥은 반만 먹었습니다"></textarea></label>
+    <button type="button" class="danger" id="edDel">이 기록 지우기</button>
+  </div>
+  <div class="dfoot">
+    <button type="button" class="btn gold" id="edSend">저장하고 카톡으로 보내기</button>
+    <button type="button" class="btn line" id="edSave">저장만 하기</button>
+    <p class="hint">다음 화면에서 카카오톡을 누르고 <b>코치K 채팅방</b>을 골라 주세요.</p>
+  </div>
+</dialog>
+
+<dialog id="setup" aria-labelledby="suTitle">
+  <form id="suForm">
+    <div class="dhead"><h2 id="suTitle">이름을 알려 주세요</h2></div>
+    <div class="dbody">
+      <label class="field">이름<input type="text" id="suName" maxlength="20" autocomplete="name" required placeholder="코치님이 알아볼 이름"></label>
+      <p class="mut">이름은 보내는 사진 위에 함께 표시됩니다.</p>
+      <p class="mut">사진과 기록은 이 휴대폰에만 저장됩니다. 보내기를 누르고 직접 고른 상대에게만 전달됩니다.</p>
+      <p class="mut">앱을 지우거나 휴대폰을 바꾸시면 앱에 저장된 기록은 되살릴 수 없습니다.</p>
+    </div>
+    <div class="dfoot"><button type="submit" class="btn gold">저장</button></div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite" popover="manual"></div>
+<noscript>이 앱을 쓰려면 자바스크립트를 켜 주세요.</noscript>
+<script src="./app.js"></script>
+</body>
+</html>
